@@ -160,6 +160,30 @@ class AgentParameters(BaseModel, frozen=True):
     )
 
     # ------------------------------------------------------------------
+    # Arm joint bounds
+    # Used by: ArmJointPositionSpace, ArmJointVelocitySpace
+    # ------------------------------------------------------------------
+
+    arm_controller: str | None = Field(
+        default=None,
+        description="Controller of the arm the observation spaces describe. None when the robot has no arm.",
+    )
+    arm_joint_names: list[str] = Field(
+        default_factory=list,
+        description="Arm joint order, matching position_limits and velocity_limits.",
+    )
+    arm_position_limits: list[tuple[float, float]] = Field(
+        default_factory=list,
+        description="(min, max) joint position per arm joint (rad). Used by ArmJointPositionSpace.",
+    )
+    arm_velocity_limits: list[float] = Field(
+        default_factory=list,
+        description="Max absolute joint velocity per arm joint (rad/s). Used by ArmJointVelocitySpace.",
+    )
+    #-------------------------------------------------------------------
+
+
+    # ------------------------------------------------------------------
     # Pedestrian / social-state configuration
     # Used by: PedestrianObservationSpace
     # ------------------------------------------------------------------
