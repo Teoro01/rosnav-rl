@@ -170,5 +170,5 @@ class SubgoalInRobotFrameSpace(BaseObservationSpace):
 
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
 class LastArmActionSpace(BaseObservationSpace):
-    name = "LastArmActionSPace"
+    name = "LastArmActionSpace"
     requires = {}
