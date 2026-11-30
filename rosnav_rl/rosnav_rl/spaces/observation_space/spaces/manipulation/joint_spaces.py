@@ -35,3 +35,26 @@ class ArmJointPositionSpace(BaseObservationSpace):
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
         pass
 
+
+@SpaceFactory.register(auto_name=True, category=SpaceCategory.MANIPULATION)
+class ArmJointVelocitySpace(BaseObservationSpace):
+    name = "ArmJointVelocitySpace"
+    requires = {"joint_states", JointStates}
+
+    def __init__(
+        self,
+        arm_joint_names: list[str],
+        arm_velocity_limits: list[float],
+        *args: Any,
+        **kwargs: Any,
+        ) -> None:
+        self._joint_names = list(arm_joint_names)
+        self._limits = np.asarray(arm_velocity_limits, dtype=np.float32)
+        super().__init__(*args, **kwargs)
+
+    def get_gym_space(self) -> spaces.Box:
+        pass
+
+    @BaseObservationSpace.apply_normalization
+    def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
+        pass
