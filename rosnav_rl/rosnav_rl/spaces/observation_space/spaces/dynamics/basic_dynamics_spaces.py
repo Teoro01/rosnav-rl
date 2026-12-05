@@ -9,6 +9,10 @@ import numpy as np
 from gymnasium import spaces
 
 from rosnav_rl.observations.utils.types import (
+    GraspState,
+    GraspStateSpec,
+    GripperState,
+    JointStates,
     RobotActionVector,
     SubgoalRelativePosition,
 )
@@ -168,7 +172,101 @@ class SubgoalInRobotFrameSpace(BaseObservationSpace):
         """
         return subgoal_in_robot_frame
 
+def _joint_vector(joint_states: JointStates, joint_names: list[str], type: str, space_name: str) -> np.ndarray:
+    missing = [names for names in joint_names if names not in joint_states]
+    if missing:
+        raise KeyError(f"{space_name}: joint_states is missing {missing}; got {sorted(joint_states)}")
+    return np.array([joint_states[joint_name][type] for joint_name in joint_names], dtype=np.float32)
+
 @SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
-class LastArmActionSpace(BaseObservationSpace):
-    name = "LastArmActionSpace"
-    requires = {}
+class ArmJointPositionSpace(BaseObservationSpace):
+    name = "ArmJointPositionSpace"
+    requires = {"joint_states", JointStates}
+
+    def __init__(
+        self,
+        arm_joint_names: list[str],
+        arm_position_limits: list[tuple[float, float]],
+        *args: Any,
+        **kwargs: Any,
+        ) -> None:
+        self._joint_names = list(arm_joint_names)
+        self._limits = np.asarray(arm_position_limits, dtype=np.float32)
+        super().__init__(*args, **kwargs)
+
+    def get_gym_space(self) -> spaces.Box:
+        return spaces.Box(low=-self._limits, high=self._limits, dtype=np.float32)
+
+    @BaseObservationSpace.apply_normalization
+    def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
+        return _joint_vector(joint_states, self._joint_names, "position", self.name)
+
+
+@SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
+class ArmJointVelocitySpace(BaseObservationSpace):
+    name = "ArmJointVelocitySpace"
+    requires = {"joint_states", JointStates}
+
+    def __init__(
+        self,
+        arm_joint_names: list[str],
+        arm_velocity_limits: list[float],
+        *args: Any,
+        **kwargs: Any,
+        ) -> None:
+        self._joint_names = list(arm_joint_names)
+        self._limits = np.asarray(arm_velocity_limits, dtype=np.float32)
+        super().__init__(*args, **kwargs)
+
+    def get_gym_space(self) -> spaces.Box:
+        return spaces.Box(low=-self._limits, high=self._limits, dtype=np.float32)
+
+    @BaseObservationSpace.apply_normalization
+    def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
+        return _joint_vector(joint_states, self._joint_names, "velocity", self.name)
+
+@SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
+class GripperStateSpace(BaseObservationSpace):
+    name = "GripperStateSpace"
+    requires = {"gripper_state": GripperState}
+
+    def __init__(
+        self,
+        gripper_positions: dict[str, float],
+        gripper_max_effort: float,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
+        self._closed = float(gripper_positions["close"])
+        self._span = float(gripper_positions["open"]) - self._closed
+        self._max_effort = float(gripper_max_effort)
+        super().__init__(*args, **kwargs)
+
+    def get_gym_space(self) -> spaces.Box:
+        return spaces.Box(low=0.0, high=1.0, shape=(4,), dtype=np.float32)
+
+    @BaseObservationSpace.apply_normalization
+    def encode_observation(self, gripper_state: GripperState, *args: Any, **kwargs: Any) -> np.ndarray:
+        opening = (gripper_state["position"] - self._closed) / self._span if self._span else 0.0
+        effort = gripper_state["effort"] / self._max_effort if self._max_effort else 0.0
+        return np.array(
+            [
+                np.clip(opening, 0.0, 1.0),
+                np.clip(effort, 0.0, 1.0),
+                float(gripper_state["stalled"]),
+                float(gripper_state["reached_goal"]),
+            ],
+            dtype=np.float32,
+        )
+
+@SpaceFactory.register(auto_name=True, category=SpaceCategory.DYNAMICS)
+class GraspStateSpace(BaseObservationSpace):
+    name = "GraspStateSpace"
+    requires = {"grasp_state": GraspStateSpec}
+
+    def get_gym_space(self) -> spaces.Box:
+        return spaces.Box(low=0.0, high=1.0, shape=(1,), dtype=np.float32)
+
+    @BaseObservationSpace.apply_normalization
+    def encode_observation(self, grasp_state: GraspState, *args: Any, **kwargs: Any) -> np.ndarray:
+        return np.array([float(grasp_state.grasping)], dtype=np.float32)

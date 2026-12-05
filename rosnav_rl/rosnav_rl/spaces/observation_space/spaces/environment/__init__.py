@@ -36,6 +36,7 @@ from .feature_map_spaces import (
     PedestrianVelYSpace,
     StackedLaserMapSpace,
 )
+from .target_spaces import TargetOrientationSpace, TargetPositionSpace
 
 __all__ = [
     "PedestrianVelXSpace",
@@ -51,4 +52,6 @@ __all__ = [
     "CrowdTimeToContactSpace",
     "CrowdReachabilitySpace",
     "CrowdReachabilityTubeSpace",
+    "TargetPositionSpace",
+    "TargetOrientationSpace",
 ]

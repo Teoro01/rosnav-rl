@@ -60,6 +60,7 @@ from ..utils.types import (
     PedestrianWorldLocations,
     Pose2D,
     Pose3D,
+    RelativePose3D,
     RobotRelativePosition,
     RobotVelocity,
     SafetyStatus,
@@ -1331,9 +1332,8 @@ class GraspPointGenerator(Generator[Pose3D]):
         ).astype(np.float32)
         return self._last_pose
 
-
-class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
-    """Distance and approach-angle error from the grasp point to the target."""
+class GripperTargetRelativePoseGenerator(Generator[RelativePose3D]):
+    """Target pose expressed in the grasp-point frame."""
 
     requires = {
         "grasp_point": Pose3D,
@@ -1350,25 +1350,45 @@ class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
         grasp_point: Pose3D,
         target_pose: Pose3D,
         **kwargs: Any,
-    ) -> DistanceAngleMetrics:
+    ) -> RelativePose3D:
+        inverse = R.from_quat(grasp_point[3:7]).inv()
+
         delta = target_pose[:3] - grasp_point[:3]
         distance = float(np.linalg.norm(delta))
 
         if distance > self._direction_epsilon:
             self._last_direction = delta / distance
+            position = inverse.apply(delta)
+        elif self._last_direction is not None:
+            position = inverse.apply(self._last_direction * distance)
+        else:
+            position = np.array([0.0, 0.0, distance], dtype=np.float32)
 
-        if self._last_direction is None:
+        orientation = (inverse * R.from_quat(target_pose[3:7])).as_quat()
+
+        return np.concatenate([position, orientation]).astype(np.float32)
+
+
+class GraspDistanceAngleGenerator(Generator[DistanceAngleMetrics]):
+    """Distance and approach-angle error from the grasp point to the target."""
+
+    requires = {
+        "gripper_target_relative_pose": RelativePose3D,
+    }
+
+    def _generate(
+        self,
+        gripper_target_relative_pose: RelativePose3D,
+        **kwargs: Any,
+    ) -> DistanceAngleMetrics:
+        position = gripper_target_relative_pose[:3]
+        distance = float(np.linalg.norm(position))
+
+        if distance < 1e-6:
             return np.array([distance, 0.0], dtype=np.float32)
 
-        tool_z = R.from_quat(grasp_point[3:7]).as_matrix()[:, 2]
-        direction = self._last_direction
-
-        error = float(
-            np.arctan2(
-                np.linalg.norm(np.cross(tool_z, direction)),
-                float(np.dot(tool_z, direction)),
-            )
-        )
+        direction = position / distance
+        error = float(np.arctan2(np.hypot(direction[0], direction[1]), direction[2]))
         return np.array([distance, error], dtype=np.float32)
 
 

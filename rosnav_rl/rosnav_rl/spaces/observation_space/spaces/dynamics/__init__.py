@@ -17,7 +17,14 @@ from .advanced_dynamics_spaces import (
     MotionStateSpace,
     TrajectoryStateSpace,
 )
-from .basic_dynamics_spaces import LastActionSpace, SubgoalInRobotFrameSpace
+from .basic_dynamics_spaces import (
+    ArmJointPositionSpace,
+    ArmJointVelocitySpace,
+    GraspStateSpace,
+    GripperStateSpace,
+    LastActionSpace,
+    SubgoalInRobotFrameSpace,
+)
 
 __all__ = [
     "LastActionSpace",
@@ -25,4 +32,8 @@ __all__ = [
     "MotionStateSpace",
     "KinematicStateSpace",
     "TrajectoryStateSpace",
+    "ArmJointPositionSpace",
+    "ArmJointVelocitySpace",
+    "GraspStateSpace",
+    "GripperStateSpace",
 ]
