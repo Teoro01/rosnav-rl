@@ -195,7 +195,8 @@ class ArmJointPositionSpace(BaseObservationSpace):
         super().__init__(*args, **kwargs)
 
     def get_gym_space(self) -> spaces.Box:
-        return spaces.Box(low=-self._limits, high=self._limits, dtype=np.float32)
+            limits = np.asarray(self._limits, dtype=np.float32)   # (n, 2)
+            return spaces.Box(low=limits[:, 0], high=limits[:, 1], dtype=np.float32)
 
     @BaseObservationSpace.apply_normalization
     def encode_observation(self, joint_states: JointStates, *args: Any, **kwargs: Any) -> np.ndarray:
