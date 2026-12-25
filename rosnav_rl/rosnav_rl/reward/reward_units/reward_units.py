@@ -2399,7 +2399,9 @@ class RewardArmReach(RewardUnit):
         super().__init__(reward_function, _on_safe_dist_violation, *args, **kwargs)
 
     def _get_coefficient(self, robot_pose: Pose2D, target_pose: np.ndarray) -> float:
-        d = float(np.linalg.norm(robot_pose[:2] - target_pose[:2]))
+        dx = float(robot_pose["x"]) - float(target_pose[0])
+        dy = float(robot_pose["y"]) - float(target_pose[1])
+        d = float(np.hypot(dx, dy))
         return float(
             np.clip(
                 (self._reach_radius + self._reach_blend - d) / (2.0 * self._reach_blend),
